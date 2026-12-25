@@ -59,5 +59,8 @@
   },
   "peerDependencies": {
     "typescript": "^5"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.0"
   }
 }
