@@ -52,7 +52,7 @@ on:
 jobs:
   buildid:
     name: Generate build ID
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       buildids: ${{ steps.get.outputs.bid }}
     steps:
@@ -126,7 +126,7 @@ jobs:
     permissions:
       contents: write
     name: Generate build data
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: buildid
     outputs:
       build_date: ${{ steps.data.outputs.builddate }}
@@ -190,7 +190,7 @@ jobs:
           commit_user_email: orbit-browser-auto@users.noreply.github.com
 
   check-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [build-data]
     steps:
       - name: Checkout repository
@@ -236,7 +236,7 @@ jobs:
   source:
     permissions:
       contents: write
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [build-data, check-release]
 
     steps:
@@ -376,7 +376,7 @@ jobs:
     name: AppImage build - Linux ${{ matrix.arch }}
     permissions:
       contents: write
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         arch: [x86_64, aarch64]
