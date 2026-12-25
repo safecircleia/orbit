@@ -26,7 +26,8 @@ jobs:
   profile:
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest has since moved to 26.04, and releases have only been built on 24.04.
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         arch: [x86_64]
@@ -188,8 +189,7 @@ jobs:
     if: ${{ !cancelled() }}
     permissions:
       contents: write
-    # aarch64 does not need full 16x
-    runs-on: ${{ (inputs.release-branch == 'stable' && matrix.arch == 'x86_64') && 'ubuntu-latest' || 'ubuntu-latest' }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
