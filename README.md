@@ -12,6 +12,7 @@ Orbit is a modern, privacy-focused web browser developed by SafeCircle. Designed
 ### Target Users
 
 Orbit is ideal for:
+
 - Families looking for digital protection for children and elders.
 - Schools wanting secure and manageable browsers for students.
 - Anyone seeking a private, safe browsing experience without ad-tech tracking.
@@ -24,9 +25,9 @@ Orbit is a Firefox fork built with [Surfer](https://github.com/zen-browser/surfe
 git clone https://github.com/safecircleia/orbit.git
 cd orbit
 npm install
-npm run init     # download Firefox source, import Orbit's changes, bootstrap
-npm run build    # build Orbit
-npm start        # run it
+npm run init  # download Firefox source, import Orbit's changes, bootstrap
+npm run build # build Orbit
+npm start     # run it
 ```
 
 Platform-specific build settings live in `configs/` (for example `configs/macos/mozconfig`).

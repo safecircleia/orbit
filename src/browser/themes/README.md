@@ -7,12 +7,14 @@ This directory contains patches that customize the Firefox browser to create the
 The patches are organized by component:
 
 ### `/src/browser/themes/shared/`
+
 - **newtab/activity-stream-css.patch** - Updates the new tab page logo to use the SVG logo from branding
 - **newtab/default-wallpaper.patch** - Sets a default New Tab background wallpaper via CSS variables
- - **branding/branding-stable-jar-mn.patch** - Packages the default wallpaper image in the branding JAR
+- **branding/branding-stable-jar-mn.patch** - Packages the default wallpaper image in the branding JAR
 - **about/aboutDialog-ftl.patch** - Updates the About dialog description with Orbit's brand message
 
 ### `/src/browser/themes/linux/`, `/src/browser/themes/osx/`, `/src/browser/themes/windows/`
+
 - Platform-specific CSS patches for browser chrome styling
 
 ## How Patches Work
@@ -26,20 +28,27 @@ These patches are applied during the build process to customize Firefox source f
 ## Branding Changes Made
 
 ### New Tab Page Logo
+
 **File**: `engine/browser/extensions/newtab/css/activity-stream.css`
 
 Changed the logo to use the SVG version instead of PNG:
+
 ```css
 /* Before: */
-background: image-set(url("chrome://branding/content/about-logo.png"), url("chrome://branding/content/about-logo@2x.png") 2x) no-repeat center;
+background: image-set(
+    url('chrome://branding/content/about-logo.png'),
+    url('chrome://branding/content/about-logo@2x.png') 2x
+  )
+  no-repeat center;
 
 /* After: */
-background: url("chrome://branding/content/about-logo.svg") no-repeat center;
+background: url('chrome://branding/content/about-logo.svg') no-repeat center;
 ```
 
 This ensures your logo from `/engine/browser/branding/release/content/about-logo.svg` appears on the new tab page.
 
 ### New Tab Default Wallpaper
+
 **File**: `engine/browser/extensions/newtab/css/activity-stream.css`
 
 Adds a default wallpaper using CSS custom properties so it shows up out of the box but still lets users override it with the built‑in Wallpaper feature:
@@ -47,24 +56,27 @@ Adds a default wallpaper using CSS custom properties so it shows up out of the b
 ```css
 /* Added in default-wallpaper.patch */
 :root {
-	--newtab-wallpaper: url("chrome://branding/content/orbit-newtab-bg.png");
-	--newtab-wallpaper-color: transparent;
+  --newtab-wallpaper: url('chrome://branding/content/orbit-newtab-bg.png');
+  --newtab-wallpaper-color: transparent;
 }
 ```
 
 Place your wallpaper image at:
+
 - `/engine/browser/branding/stable/content/orbit-newtab-bg.png`
 
 PNG is recommended (2560×1440 or larger). AVIF/WEBP are also supported if you change the filename in the patch accordingly.
 
 ### About Dialog Description
+
 **File**: `engine/browser/locales/en-US/browser/aboutDialog.ftl`
 
 Replaced the generic Firefox description with Orbit's brand message:
+
 ```
-Orbit is a modern, privacy-focused web browser developed by SafeCircle—the digital 
-safety company committed to protecting families and individuals online. Built on 
-trusted open-source foundations, Orbit combines the performance of a modern browser 
+Orbit is a modern, privacy-focused web browser developed by SafeCircle—the digital
+safety company committed to protecting families and individuals online. Built on
+trusted open-source foundations, Orbit combines the performance of a modern browser
 with SafeCircle's mission of accessible, transparent security.
 ```
 
@@ -94,16 +106,19 @@ When updating to a new Firefox version:
 ## Brand Assets Location
 
 The logo files referenced in these patches are located at:
+
 - `/engine/browser/branding/release/content/about-logo.svg`
 - `/engine/browser/branding/release/content/about-logo.png`
 - `/engine/browser/branding/release/content/about-logo@2x.png`
 
 The wordmark is at:
+
 - `/engine/browser/branding/release/content/firefox-wordmark.svg` (you may want to replace this with your own)
 
 ## Additional Branding Files
 
 Other branding is configured in:
+
 - `/engine/browser/branding/release/configure.sh` - Application display name
 - `/engine/browser/branding/release/locales/en-US/brand.ftl` - Brand strings
 - `/engine/browser/branding/release/locales/en-US/brand.properties` - Brand properties
