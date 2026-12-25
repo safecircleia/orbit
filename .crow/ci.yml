@@ -1,0 +1,19 @@
+when:
+  - event: pull_request
+  - event: push
+    branch: stable
+
+cache:
+  - key: npm-{{ arch }}-{{ checksum "package-lock.json" }}
+    restore_keys: ['npm-{{ arch }}-']
+    paths: [.cache/npm]
+
+steps:
+  - name: lint
+    image: node:22-bookworm
+    environment:
+      npm_config_cache: ${CI_WORKSPACE}/.cache/npm
+    commands:
+      - 'npm ci --ignore-scripts'
+      - 'npx prettier . --check'
+      # `npm run lint` also runs eslint on src/, where every file is ignored, so it always fails

@@ -184,7 +184,6 @@ jobs:
           commit_user_name: Orbit Browser Robot
           commit_user_email: orbit-browser-auto@users.noreply.github.com
 
-
   check-release:
     runs-on: ubuntu-latest
     needs: [build-data]
@@ -467,16 +466,7 @@ jobs:
     if: ${{ inputs.create_release || inputs.update_branch == 'beta' }}
     permissions: write-all
     name: Release
-    needs:
-      [
-        build-data,
-        linux,
-        windows-step-3,
-        check-release,
-        mac-uni,
-        appimage,
-        source,
-      ]
+    needs: [build-data, linux, windows-step-3, check-release, mac-uni, appimage, source]
     runs-on: ubuntu-24.04
     environment:
       name: ${{ inputs.update_branch == 'stable' && 'Deploy-Stable' || 'Deploy-Beta' }}
