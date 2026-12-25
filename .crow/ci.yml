@@ -5,7 +5,7 @@ when:
 
 cache:
   - key: npm-{{ arch }}-{{ checksum "package-lock.json" }}
-    restore_keys: ["npm-{{ arch }}-"]
+    restore_keys: ['npm-{{ arch }}-']
     paths: [.cache/npm]
 
 steps:
@@ -14,6 +14,6 @@ steps:
     environment:
       npm_config_cache: ${CI_WORKSPACE}/.cache/npm
     commands:
-      - "npm ci --ignore-scripts"
-      - "npx prettier . --check"
+      - 'npm ci --ignore-scripts'
+      - 'npx prettier . --check'
       # `npm run lint` also runs eslint on src/, where every file is ignored, so it always fails
