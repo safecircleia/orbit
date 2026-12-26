@@ -65,7 +65,7 @@ jobs:
       - id: get
         shell: bash -xe {0}
         run: |
-          bdat=`date +"%Y%m%d%I%M%S"`
+          bdat=`date +"%Y%m%d%H%M%S"`
           echo "bid=${bdat}" >> $GITHUB_OUTPUT
 
       - name: Debug
@@ -631,14 +631,16 @@ jobs:
             cp -a ../windows_update_manifest_x86_64/.  updates/
           fi
           # macOS update manifest disabled (mac builds removed)
-
-      - name: Commit
-        uses: stefanzweifel/git-auto-commit-action@v5
-        with:
-          commit_message: 🚀 Update update manifests
-          commit_user_name: Orbit Browser Robot
-          commit_user_email: orbit-browser-auto@users.noreply.github.com
-          repository: ./updates-server
+          # surfer links each MAR to a tag named after the version, but beta assets live on the rolling `beta` tag.
+          if [[ $RELEASE_BRANCH == 'beta' ]]; then
+            sed -i 's#\(/releases/download/\)[^/"]*/#\1beta/#' updates/browser/*/beta/update.xml
+            # An x64 build running on ARM64 Windows asks for this target, which surfer does not write.
+            mkdir -p updates/browser/WINNT_x86_64-msvc-aarch64/beta
+            cp updates/browser/WINNT_x86_64-msvc-x64/beta/update.xml updates/browser/WINNT_x86_64-msvc-aarch64/beta/
+          fi
+          # A build without src/build/moz-build.patch silently asks Mozilla for updates and never gets one.
+          tar -xJOf ../orbit-browser.linux-x86_64.tar.xz/*.tar.xz orbit-browser/application.ini |
+            grep -q '^URL=https://orbit-updates.safecircle.tech/'
 
       - name: Generate Release Notes
         env:
@@ -701,6 +703,15 @@ jobs:
             ./.github/workflows/object/windows-x64-signed-arm64/windows-arm64.mar
             ./.github/workflows/object/windows-x64-signed-x86_64/orbit.installer.exe
             ./.github/workflows/object/windows-x64-signed-arm64/orbit.installer-arm64.exe
+
+      # Last, so clients never see a manifest before its MAR is on the release.
+      - name: Commit
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: 🚀 Update update manifests
+          commit_user_name: Orbit Browser Robot
+          commit_user_email: orbit-browser-auto@users.noreply.github.com
+          repository: ./updates-server
 
   prepare-flatpak:
     if: ${{ inputs.create_release && inputs.update_branch == 'stable' }}
