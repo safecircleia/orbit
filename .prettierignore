@@ -37,3 +37,8 @@ src/zen/split-view/zen-decks.css
 src/zen/workspaces/zen-workspaces.css
 
 *.inc
+# Vendored uBlock Origin (GPL, third-party code)
+src/browser/extensions/ublock-origin/
+
+# Ships as released; reformat on its own, with a build
+src/browser/themes/shared/zen-icons/icons.css

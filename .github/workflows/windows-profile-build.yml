@@ -33,36 +33,44 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Prevent CRLF conversion which corrupts .patch files on Windows
+          lfs: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
       - name: Setup Git
         run: |
-          git config --global user.email "tomasps@users.noreply.github.com"
-          git config --global user.name "tomasps"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git config --global core.autocrlf false
+          git config --global core.safecrlf false
 
-      - name: Install Surfer
-        run: npm i -g @zen-browser/surfer
+      - name: Install dependencies
+        run: bun install
 
       - name: Load Surfer CI setup
-        run: npm run surfer -- ci --brand ${{ inputs.release-branch }} --display-version ${{ inputs.build-version }}
+        run: bun run surfer -- ci --brand ${{ inputs.release-branch }} --display-version ${{ inputs.build-version }}
 
       - name: Download artifact
         if: ${{ matrix.arch == 'x86_64' }}
         uses: actions/download-artifact@v4
         with:
           path: C:\artifact
-          name: ${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}-orbit-windows-profile-data-and-jarlog.zip
+          name: ${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}-${{ inputs.profile-data-path-archive }}
 
       - name: Unpack artifact
         if: ${{ matrix.arch == 'x86_64' }}
         run: |
           cd C:\artifact
           ls
-          Expand-Archive -Path .\${{ inputs.profile-data-path-archive }} -DestinationPath C:\artifact
+          Expand-Archive -Path .\orbit-browser.win64-pgo-stage-1.zip -DestinationPath C:\artifact
           ls
 
       - name: Setup
@@ -70,17 +78,38 @@ jobs:
           (New-Object System.Net.WebClient).DownloadFile("https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe", "C:\MozillaBuildSetup-Latest.exe")
           C:\MozillaBuildSetup-Latest.exe /S | out-null
 
-      - name: Download Firefox and dependencies
+      - name: Download source artifact
         if: ${{ matrix.arch == 'x86_64' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: orbit.source.tar.zst
+          path: .
+
+      - name: Extract Firefox source
+        if: ${{ matrix.arch == 'x86_64' }}
+        shell: bash
         run: |
-          git config --global core.safecrlf false
-          npm run download
+          mkdir -p engine
+          tar --zstd -xf orbit.source.tar.zst -C engine
 
       - name: Import patches
         if: ${{ matrix.arch == 'x86_64' }}
         env:
           SURFER_NO_BRANDING_PATCH: true
-        run: npm run import
+          CI_SKIP_INIT: '1'
+        shell: bash
+        run: |
+          # Initialize engine as a git repo so git apply works for patches
+          # (mirrors what surfer's init.js does, but skips the slow git add -A commit)
+          cd engine
+          git init
+          git checkout --orphan orbit_browser
+          git config commit.gpgsign false
+          git config core.safecrlf false
+          git add -f .
+          git commit -aqm "Firefox source"
+          cd ..
+          bun run import
 
       - name: Generate
         if: ${{ matrix.arch == 'x86_64' }}
@@ -93,7 +122,8 @@ jobs:
           echo "cd $workspace_dir" '' >> mozilla-build-run.sh
           echo 'export PATH=/c/mozilla-build/msys2/usr/bin:$PATH' '' >> mozilla-build-run.sh
           echo './mach --no-interactive bootstrap --application-choice browser' '' >> mozilla-build-run.sh
-          echo 'LLVM_PROFDATA=/c/Users/runneradmin/.mozbuild/clang/bin/llvm-profdata.exe JARLOG_FILE=en-US.log ./mach python build/pgo/profileserver.py --binary /c/artifact/orbit/orbit.exe' '' >> mozilla-build-run.sh
+          echo './mach python ../scripts/download_pgo_extended_corpus.py' '' >> mozilla-build-run.sh
+          echo 'LLVM_PROFDATA=/c/Users/runneradmin/.mozbuild/clang/bin/llvm-profdata.exe JARLOG_FILE=en-US.log ./mach python build/pgo/profileserver.py --binary /c/artifact/orbit-browser/orbit-browser.exe --extended-corpus ./pgo-extended-corpus --' '' >> mozilla-build-run.sh
           C:\mozilla-build\start-shell.bat $workspace_dir_current\mozilla-build-run.sh
 
       - name: Move profile data

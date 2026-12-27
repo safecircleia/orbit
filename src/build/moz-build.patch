@@ -1,0 +1,17 @@
+diff --git a/build/moz.build b/build/moz.build
+index 0182121..69c60bf 100644
+--- a/build/moz.build
++++ b/build/moz.build
+@@ -92,7 +92,11 @@ if CONFIG["MOZ_APP_BASENAME"]:
+         if CONFIG[var]:
+             appini_defines[var] = True
+ 
+-    appini_defines["MOZ_APPUPDATE_HOST"] = "aus5.mozilla.org"
++    appini_defines["MOZ_APPUPDATE_HOST"] = "orbit-updates.safecircle.tech"
++    # Linux builds up to 20261226195800 have an updater that cannot load its libraries, so the old path stays empty
++    # for them and fixed builds ask under /linux.
++    if CONFIG["OS_ARCH"] == "Linux":
++        appini_defines["MOZ_APPUPDATE_HOST"] += "/linux"
+     if CONFIG["MOZ_APPUPDATE_HOST"]:
+         appini_defines["MOZ_APPUPDATE_HOST"] = CONFIG["MOZ_APPUPDATE_HOST"]
+ 
