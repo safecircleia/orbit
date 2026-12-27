@@ -292,7 +292,12 @@ jobs:
           name: orbit.source.tar.zst
           path: ./orbit.source.tar.zst
 
+  # Windows PGO is off: step 3 builds with ORBIT_GA_DISABLE_PGO, so the profile
+  # generate (step 1) and profile merge (step 2) outputs are never read.
+  # To re-enable: remove `if: false` here and in windows-step-2, restore
+  # windows-step-2 in windows-step-3's needs, and set use-pgo: true on step 3.
   windows-step-1:
+    if: false
     name: Windows build step 1 (PGO build)
     uses: ./.github/workflows/windows-release-build.yml
     needs: [build-data, buildid]
@@ -308,6 +313,7 @@ jobs:
       MOZ_BUILD_DATE: ${{needs.buildid.outputs.buildids}}
 
   windows-step-2:
+    if: false
     name: Windows build step 2 (Generate profile data)
     uses: ./.github/workflows/windows-profile-build.yml
     permissions:
@@ -325,7 +331,7 @@ jobs:
     permissions:
       contents: write
     secrets: inherit
-    needs: [build-data, windows-step-2, buildid]
+    needs: [build-data, buildid]
     with:
       build-version: ${{ needs.build-data.outputs.version }}
       generate-gpo: false
