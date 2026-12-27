@@ -622,8 +622,8 @@ jobs:
         run: |
           cd updates-server
           mkdir -p updates
-          cp -a ../linux_update_manifest_x86_64/.  updates/
-          cp -a ../linux_update_manifest_aarch64/.  updates/
+          # Linux manifests are not published: the shipped updater cannot load its own libraries, so applying an
+          # update stops Orbit from starting. Installed builds keep that updater, so these stay empty on this URL.
           if [[ $RELEASE_BRANCH == 'release' ]]; then
             cp -a ../.github/workflows/object/windows-x64-signed-x86_64/update_manifest/.  updates/
             cp -a ../.github/workflows/object/windows-x64-signed-arm64/update_manifest/.  updates/
