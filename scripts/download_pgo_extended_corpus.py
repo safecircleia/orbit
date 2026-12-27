@@ -34,7 +34,7 @@ def download_corpus(corpus_url, expected_sha256, output_path):
 
     print("Checksum verified ({}). Extracting corpus...".format(expected_sha256))
     with tarfile.open(archive_path, "r:gz") as tar:
-        tar.extractall(path=output_path)
+        tar.extractall(path=output_path, filter="data")
 
     # rename "JetStream-[id]" to just "JetStream"
     for item in os.listdir(output_path):
