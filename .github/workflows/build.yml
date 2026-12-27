@@ -621,9 +621,11 @@ jobs:
           RELEASE_BRANCH: ${{ inputs.update_branch }}
         run: |
           cd updates-server
-          mkdir -p updates
-          # Linux manifests are not published: the shipped updater cannot load its own libraries, so applying an
-          # update stops Orbit from starting. Installed builds keep that updater, so these stay empty on this URL.
+          mkdir -p updates linux/updates
+          # Linux goes under linux/, which only builds with a working updater ask for. updates/browser/Linux_* stays
+          # empty: older builds cannot load their updater's libraries, and applying an update stops them starting.
+          cp -a ../linux_update_manifest_x86_64/.  linux/updates/
+          cp -a ../linux_update_manifest_aarch64/.  linux/updates/
           if [[ $RELEASE_BRANCH == 'release' ]]; then
             cp -a ../.github/workflows/object/windows-x64-signed-x86_64/update_manifest/.  updates/
             cp -a ../.github/workflows/object/windows-x64-signed-arm64/update_manifest/.  updates/
@@ -633,14 +635,21 @@ jobs:
           # macOS update manifest disabled (mac builds removed)
           # surfer links each MAR to a tag named after the version, but beta assets live on the rolling `beta` tag.
           if [[ $RELEASE_BRANCH == 'beta' ]]; then
-            sed -i 's#\(/releases/download/\)[^/"]*/#\1beta/#' updates/browser/*/beta/update.xml
+            sed -i 's#\(/releases/download/\)[^/"]*/#\1beta/#' updates/browser/*/beta/update.xml linux/updates/browser/*/beta/update.xml
             # An x64 build running on ARM64 Windows asks for this target, which surfer does not write.
             mkdir -p updates/browser/WINNT_x86_64-msvc-aarch64/beta
             cp updates/browser/WINNT_x86_64-msvc-x64/beta/update.xml updates/browser/WINNT_x86_64-msvc-aarch64/beta/
           fi
-          # A build without src/build/moz-build.patch silently asks Mozilla for updates and never gets one.
-          tar -xJOf ../orbit-browser.linux-x86_64.tar.xz/*.tar.xz orbit-browser/application.ini |
-            grep -q '^URL=https://orbit-updates.safecircle.tech/'
+          # Block the release if a Linux build asks at the wrong address, or ships an updater that cannot find the
+          # libraries beside it.
+          for arch in x86_64 aarch64; do
+            echo "Checking the $arch updater and update URL"
+            tarball=(../orbit-browser.linux-$arch.tar.xz/*.tar.xz)
+            tar -xJOf "${tarball[0]}" orbit-browser/application.ini |
+              grep -q '^URL=https://orbit-updates.safecircle.tech/linux/updates/browser/'
+            tar -xJOf "${tarball[0]}" orbit-browser/updater > "$RUNNER_TEMP/updater"
+            readelf -d "$RUNNER_TEMP/updater" | grep -E 'R(UN)?PATH.*\[\$ORIGIN\]'
+          done
 
       - name: Generate Release Notes
         env:
