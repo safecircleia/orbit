@@ -1,0 +1,15 @@
+diff --git a/toolkit/mozapps/update/updater/updater-common.build b/toolkit/mozapps/update/updater/updater-common.build
+index e0930da..9edd042 100644
+--- a/toolkit/mozapps/update/updater/updater-common.build
++++ b/toolkit/mozapps/update/updater/updater-common.build
+@@ -86,6 +86,10 @@ if link_with_nss:
+         "nss",
+         "signmar",
+     ]
++    # The NSS libraries ship next to the updater. Upstream only gets this rpath from verifymar, which
++    # --enable-unverified-updates leaves out, so without it the updater fails to load and Orbit cannot start.
++    if CONFIG["OS_ARCH"] == "Linux":
++        OS_LIBS += ["-Wl,-rpath=\\$$ORIGIN"]
+ 
+ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
+     have_progressui = 1

@@ -1,0 +1,17 @@
+diff --git a/toolkit/mozapps/update/UpdateService.sys.mjs b/toolkit/mozapps/update/UpdateService.sys.mjs
+index 1166c7b..74c41eb 100644
+--- a/toolkit/mozapps/update/UpdateService.sys.mjs
++++ b/toolkit/mozapps/update/UpdateService.sys.mjs
+@@ -5646,10 +5646,8 @@ export class CheckerService {
+     request.channel.loadFlags |= Ci.nsIRequest.LOAD_BYPASS_CACHE;
+     // Prevent the request from writing to the cache.
+     request.channel.loadFlags |= Ci.nsIRequest.INHIBIT_CACHING;
+-    // Disable cutting edge features, like TLS 1.3, where middleboxes might
+-    // brick us
+-    request.channel.QueryInterface(Ci.nsIHttpChannelInternal).beConservative =
+-      true;
++    // Orbit: Firefox sets beConservative here, which caps the check at TLS 1.2. The update server only accepts
++    // TLS 1.3, so every check failed.
+ 
+     request.overrideMimeType("text/xml");
+     // The Cache-Control header is only interpreted by proxies and the

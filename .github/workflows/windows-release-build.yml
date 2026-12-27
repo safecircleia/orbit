@@ -35,7 +35,8 @@ jobs:
   windows-build:
     name: Build Windows - ${{ matrix.arch }}
     # aarch64 does not need full 16x, and we also dont use full LTO when generating GPO
-    runs-on: ${{ (inputs.release-branch == 'stable' && !inputs.generate-gpo && matrix.arch == 'x86_64') && 'ubuntu-latest' || 'ubuntu-latest' }}
+    # ponytail: pinned, ppa:savoury1/backports has no 26.04 release
+    runs-on: ubuntu-24.04
     env:
       SCCACHE_GHA_ENABLED: ${{ inputs.use-sccache && 'true' || 'false' }}
       CARGO_TERM_COLOR: always
@@ -44,7 +45,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, aarch64]
+        # aarch64 disabled: xul.dll fails to link (undefined swgl symbols) on Firefox 157
+        arch: [x86_64]
 
     steps:
       - name: Free Disk Space (Ubuntu)
@@ -60,9 +62,14 @@ jobs:
           token: ${{ secrets.DEPLOY_KEY }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: useblacksmith/setup-node@v5
         with:
           node-version-file: '.nvmrc'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
       - name: Run sccache-cache
         uses: mozilla-actions/sccache-action@main
@@ -84,22 +91,22 @@ jobs:
 
       - name: Install dependencies
         run: |
-          npm ci
+          bun install
           sudo apt-get update
           sudo apt-get install -y python3 python3-pip dos2unix yasm nasm build-essential libgtk2.0-dev libpython3-dev m4 uuid libasound2-dev libcurl4-openssl-dev libdbus-1-dev libdrm-dev libdbus-glib-1-dev libgtk-3-dev libpulse-dev libx11-xcb-dev libxt-dev xvfb lld llvm --fix-missing
 
       - name: Load Surfer CI setup
-        run: npm run surfer -- ci --brand ${{ inputs.release-branch }} --display-version ${{ inputs.build-version }}
+        run: bun run surfer -- ci --brand ${{ inputs.release-branch }} --display-version ${{ inputs.build-version }}
 
       - name: Download Firefox and dependencies
         if: ${{ !(inputs.generate-gpo && matrix.arch == 'aarch64') }}
-        run: npm run download
+        run: bun run download
 
       - name: win-cross Cache
         env:
           SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
         id: cache-win-cross
-        uses: actions/cache@v4
+        uses: useblacksmith/cache@v5
         with:
           path: ${HOME}/win-cross
           key: win-cross
@@ -155,29 +162,31 @@ jobs:
             zlib1g-dev \
             aria2
           echo Setup wine
-          aria2c "https://firefox-ci-tc.services.mozilla.com/api/index/v1/task/gecko.cache.level-1.toolchains.v3.linux64-wine.latest/artifacts/public%2Fbuild%2Fwine.tar.zst" -o wine.tar.zst
+          aria2c "https://firefox-ci-tc.services.mozilla.com/api/index/v1/task/gecko.cache.level-3.toolchains.v3.linux64-wine.latest/artifacts/public/build/wine.tar.zst" -o wine.tar.zst
           tar --zstd -xf wine.tar.zst -C ~/win-cross
           rm wine.tar.zst
           echo Setup Visual Studio
-          ./mach python --virtualenv build taskcluster/scripts/misc/get_vs.py build/vs/vs2022.yaml ~/win-cross/vs2022
+          ./mach python --virtualenv build taskcluster/scripts/misc/get_vs.py build/vs/vs2026.yaml ~/win-cross/vs2026
 
       - name: Import
         if: ${{ !(inputs.generate-gpo && matrix.arch == 'aarch64') }}
         env:
           SURFER_COMPAT: ${{ matrix.arch }}
+          SURFER_CERT_PATCH_ISSUER: ${{ secrets.SURFER_CERT_PATCH_ISSUER }}
+          SURFER_CERT_PATCH_NAME: ${{ secrets.SURFER_CERT_PATCH_NAME }}
         run: |
           . "$HOME/.cargo/env"
-          npm run import -- --verbose
+          bun run import -- --verbose
 
       - name: Bootstrap
         if: ${{ !(inputs.generate-gpo && matrix.arch == 'aarch64') }}
         run: |
           set -x
           cd engine/
-          chmod -R +x "$(echo ~)/win-cross/vs2022" || true
+          chmod -R +x "$(echo ~)/win-cross/vs2026" || true
           cd ..
           export SURFER_PLATFORM="win32"
-          npm run bootstrap
+          bun run bootstrap
           cd engine/
           ls ~/.mozbuild/clang/lib/clang/
           echo "export LIB=\"$(cd ~/.mozbuild/clang/lib/clang/* && cd lib/windows && pwd)\"" >> ../configs/common/mozconfig
@@ -185,7 +194,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install dos2unix
           ls ~/win-cross/wine || true
-          ls ~/win-cross/vs2022 || true
+          ls ~/win-cross/vs2026 || true
 
       - name: Setup Rust
         if: ${{ !(inputs.generate-gpo && matrix.arch == 'aarch64') }}
@@ -197,12 +206,13 @@ jobs:
           else
             rustup target add x86_64-pc-windows-msvc
           fi
+          WINDOWS_RS_VERSION=$(cat build/windows/.windows-rs-version)
           cd engine/
           cargo install cargo-download --locked
-          cargo download -x windows=0.58.0
+          cargo download -x windows=$WINDOWS_RS_VERSION
           export CARGO_INCREMENTAL=0
           echo "" >> ../configs/windows/mozconfig
-          echo "export MOZ_WINDOWS_RS_DIR=$(pwd)/windows-0.58.0" >> ../configs/windows/mozconfig
+          echo "export MOZ_WINDOWS_RS_DIR=$(pwd)/windows-$WINDOWS_RS_VERSION" >> ../configs/windows/mozconfig
 
       - name: Build language packs
         if: ${{ !(inputs.generate-gpo && matrix.arch == 'aarch64') }}
@@ -234,6 +244,8 @@ jobs:
         env:
           SURFER_COMPAT: ${{ matrix.arch }}
           ORBIT_RELEASE_BRANCH: ${{ inputs.release-branch }}
+          # clang 22 crashes in pgo-instr-use on the step 2 profile ("profile may be stale")
+          ORBIT_GA_DISABLE_PGO: true
         run: |
           set -x
           dos2unix configs/windows/mozconfig
@@ -257,8 +269,8 @@ jobs:
           export SURFER_PLATFORM="win32"
           export ORBIT_CROSS_COMPILING=1
           export ORBIT_RELEASE=1
-          npm run package
-          mv ./dist/orbit-$(npm run --silent surfer -- get version | xargs).en-US.win64${{ matrix.arch == 'aarch64' && '-aarch64' || '' }}.zip orbit.win64.zip
+          bun run package
+          mv ./dist/orbit-browser-$(bun run surfer -- get version | xargs).en-US.win64${{ matrix.arch == 'aarch64' && '-aarch64' || '' }}.zip orbit-browser.win64.zip
           ls ./dist
           ls .
 
@@ -270,14 +282,47 @@ jobs:
         if: ${{ inputs.generate-gpo && matrix.arch == 'x86_64' }}
         run: |
           set -x
-          mv ./orbit.win64.zip ./orbit.win64-pgo-stage-1.zip
+          mv ./orbit-browser.win64.zip ./orbit-browser.win64-pgo-stage-1.zip
 
       - name: Rename artifacts
         if: ${{ !inputs.generate-gpo }}
         run: |
-          mv ./orbit.win64.zip orbit.win-${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.zip
+          mv ./orbit-browser.win64.zip orbit-browser.win-${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.zip
           mv ./dist/output.mar windows${{ matrix.arch == 'aarch64' && '-arm64' || '' }}.mar
-          mv ./dist/orbit.installer.exe ./orbit.installer${{ matrix.arch == 'aarch64' && '-arm64' || '' }}.exe
+          mv ./dist/orbit-browser.installer.exe ./orbit-browser.installer${{ matrix.arch == 'aarch64' && '-arm64' || '' }}.exe
+
+      - name: Sign Windows binaries
+        if: ${{ !inputs.generate-gpo }}
+        env:
+          CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
+          CERT_PASS: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+          ARCH_SUFFIX: ${{ matrix.arch == 'aarch64' && '-arm64' || '' }}
+        run: |
+          if [ -z "$CERT_BASE64" ]; then
+            echo "No signing cert configured, skipping signing."
+            exit 0
+          fi
+          set -e
+          sudo apt-get install -y osslsigncode > /dev/null 2>&1
+
+          echo "$CERT_BASE64" | base64 -d > /tmp/signing.pfx
+
+          INSTALLER="orbit-browser.installer${ARCH_SUFFIX}.exe"
+          INSTALLER_SIGNED="orbit-browser.installer${ARCH_SUFFIX}.signed.exe"
+
+          echo "Signing installer: $INSTALLER"
+          osslsigncode sign \
+            -pkcs12 /tmp/signing.pfx \
+            -pass "$CERT_PASS" \
+            -n "Orbit Browser" \
+            -i "https://safecircle.tech" \
+            -t "http://timestamp.digicert.com" \
+            -in "$INSTALLER" \
+            -out "$INSTALLER_SIGNED"
+          mv "$INSTALLER_SIGNED" "$INSTALLER"
+
+          rm -f /tmp/signing.pfx
+          echo "Signing complete."
 
       - name: Upload artifact (PGO)
         uses: actions/upload-artifact@v4
@@ -285,7 +330,15 @@ jobs:
         with:
           retention-days: 5
           name: ${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}-${{ inputs.profile-data-path-archive }}
-          path: ./orbit.win64-pgo-stage-1.zip
+          path: ./orbit-browser.win64-pgo-stage-1.zip
+
+      - name: Upload artifact failover
+        uses: actions/upload-artifact@v4
+        if: ${{ inputs.generate-gpo && matrix.arch == 'x86_64' }}
+        with:
+          retention-days: 5
+          name: orbit-browser.win64-pgo-stage-1
+          path: ./orbit-browser.win64-pgo-stage-1.zip
 
       - name: Remove unnecessary files from obj
         if: ${{ !inputs.generate-gpo }}
@@ -315,16 +368,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           retention-days: 5
-          name: orbit.win-${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.zip
-          path: ./orbit.win-${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.zip
+          name: orbit-browser.win-${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.zip
+          path: ./orbit-browser.win-${{ matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.zip
 
       - name: Upload artifact (if Beta branch, installer)
         if: ${{ inputs.release-branch == 'beta' && !inputs.generate-gpo }}
         uses: actions/upload-artifact@v4
         with:
           retention-days: 5
-          name: orbit.installer${{ matrix.arch == 'aarch64' && '-arm64' ||  '' }}.exe
-          path: ./orbit.installer${{ matrix.arch == 'aarch64' && '-arm64' || '' }}.exe
+          name: orbit-browser.installer${{ matrix.arch == 'aarch64' && '-arm64' ||  '' }}.exe
+          path: ./orbit-browser.installer${{ matrix.arch == 'aarch64' && '-arm64' || '' }}.exe
 
       - name: Upload artifact (if Beta branch, .mar)
         if: ${{ inputs.release-branch == 'beta' && !inputs.generate-gpo }}
