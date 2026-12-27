@@ -34,7 +34,7 @@ Platform-specific build settings live in `configs/` (for example `configs/macos/
 
 ### Development
 
-- `npm run lint` / `npm run lint:fix`: ESLint and Prettier
+- `npm run lint` / `npm run lint:fix`: ESLint (`bun lint`) and the format check (`bun fmt --check`)
 - `npm test`: run the test suite
 - `npm run export`: export your changes in `engine/` back into `src/`
 
