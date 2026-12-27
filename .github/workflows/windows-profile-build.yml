@@ -29,6 +29,7 @@ jobs:
         arch: [x86_64, aarch64]
 
     runs-on: ${{ inputs.release-branch == 'stable' && 'windows-latest' || 'windows-latest' }}
+    timeout-minutes: 90
 
     steps:
       - name: Checkout repository
@@ -113,6 +114,7 @@ jobs:
 
       - name: Generate
         if: ${{ matrix.arch == 'x86_64' }}
+        timeout-minutes: 60
         run: |
           ls
           $Env:USE_MINTTY = "0"
@@ -121,7 +123,8 @@ jobs:
           echo $workspace_dir
           echo "cd $workspace_dir" '' >> mozilla-build-run.sh
           echo 'export PATH=/c/mozilla-build/msys2/usr/bin:$PATH' '' >> mozilla-build-run.sh
-          echo './mach --no-interactive bootstrap --application-choice browser' '' >> mozilla-build-run.sh
+          # bootstrap downloads Visual Studio, which can deadlock on a truncated file, so time out and retry
+          echo 'ok=; for i in 1 2 3; do if timeout -k 30s 20m ./mach --no-interactive bootstrap --application-choice browser; then ok=1; break; fi; echo "::warning::bootstrap failed or stalled (attempt $i of 3)"; done; test -n "$ok" || exit 1' '' >> mozilla-build-run.sh
           echo './mach python ../scripts/download_pgo_extended_corpus.py' '' >> mozilla-build-run.sh
           echo 'LLVM_PROFDATA=/c/Users/runneradmin/.mozbuild/clang/bin/llvm-profdata.exe JARLOG_FILE=en-US.log ./mach python build/pgo/profileserver.py --binary /c/artifact/orbit-browser/orbit-browser.exe --extended-corpus ./pgo-extended-corpus --' '' >> mozilla-build-run.sh
           C:\mozilla-build\start-shell.bat $workspace_dir_current\mozilla-build-run.sh
