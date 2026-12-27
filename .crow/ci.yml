@@ -5,8 +5,8 @@ when:
 
 steps:
   - name: lint
-    image: oven/bun:1
+    image: oven/bun:1.5.0
     commands:
       - 'bun install --ignore-scripts'
-      - 'bun x prettier . --check'
-      # `bun run lint` also runs eslint, which is not clean on this tree
+      - 'bun fmt --check'
+      # `bun lint --no-script` (ESLint) is clean too; it is not gated yet so this stays format-only
